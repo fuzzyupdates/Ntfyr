@@ -20,7 +20,9 @@ jobs:
       - name: Start local ntfy server (test_subscribe_and_publish expects http://localhost:8000)
         run: |
           curl -sSfL -o ntfy.tar.gz https://github.com/binwiederhier/ntfy/releases/download/v2.38.4/ntfy_2.38.4_linux_amd64.tar.gz
-          tar -xzf ntfy.tar.gz ntfy
+          # archive root is ntfy_2.38.4_linux_amd64/ — verified via tar -tzf
+          tar -xzf ntfy.tar.gz --strip-components=1 ntfy_2.38.4_linux_amd64/ntfy
+          chmod +x ./ntfy
           ./ntfy serve --http-port 8000 >ntfy.log 2>&1 &
           for i in $(seq 1 20); do curl -sf http://localhost:8000/v1/versions >/dev/null && break; sleep 0.5; done
           curl -sf http://localhost:8000/v1/versions
@@ -35,7 +37,10 @@ jobs:
       - name: Install flatpak
         run: sudo apt-get update && sudo apt-get install -y flatpak
       - name: Add flathub remote
-        run: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+        # system-scope remote-add is polkit-denied for the runner user
+        # (verified: "ConfigureRemote not allowed for user"); builder
+        # resolves runtimes from the user installation anyway.
+        run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: ntfyr-development.flatpak
