@@ -17,6 +17,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - name: Start local ntfy server (test_subscribe_and_publish expects http://localhost:8000)
+        run: |
+          curl -sSfL -o ntfy.tar.gz https://github.com/binwiederhier/ntfy/releases/download/v2.38.4/ntfy_2.38.4_linux_amd64.tar.gz
+          tar -xzf ntfy.tar.gz ntfy
+          ./ntfy serve --http-port 8000 >ntfy.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://localhost:8000/v1/versions >/dev/null && break; sleep 0.5; done
+          curl -sf http://localhost:8000/v1/versions
       - name: Test ntfy-daemon
         run: cargo test -p ntfy-daemon
 
@@ -25,6 +32,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Install flatpak
+        run: sudo apt-get update && sudo apt-get install -y flatpak
       - name: Add flathub remote
         run: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
