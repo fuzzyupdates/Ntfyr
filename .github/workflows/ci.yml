@@ -34,16 +34,13 @@ jobs:
   flatpak:
     name: Full build + meson tests (GNOME 51 SDK)
     runs-on: ubuntu-latest
+    # official flathub-infra image: flatpak + flatpak-builder + flathub remote
+    # pre-configured (apt flatpak on stock runner hits polkit/remote-ref issues)
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
-      - name: Install flatpak
-        # flatpak-builder is a separate package on Ubuntu (verified: "flatpak-builder: not found" with flatpak only)
-        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
-      - name: Add flathub remote
-        # system-scope remote-add is polkit-denied for the runner user
-        # (verified: "ConfigureRemote not allowed for user"); builder
-        # resolves runtimes from the user installation anyway.
-        run: flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: ntfyr-development.flatpak
