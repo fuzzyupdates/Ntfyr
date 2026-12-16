@@ -23,9 +23,11 @@ jobs:
           # archive root is ntfy_2.38.4_linux_amd64/ — verified via tar -tzf
           tar -xzf ntfy.tar.gz --strip-components=1 ntfy_2.38.4_linux_amd64/ntfy
           chmod +x ./ntfy
-          ./ntfy serve --http-port 8000 >ntfy.log 2>&1 &
-          for i in $(seq 1 20); do curl -sf http://localhost:8000/v1/versions >/dev/null && break; sleep 0.5; done
-          curl -sf http://localhost:8000/v1/versions
+          # ntfy CLI flag is --listen-http (verified on v2.38.4: --http-port is rejected)
+          ./ntfy serve --listen-http :8000 >ntfy.log 2>&1 &
+          # /v1/versions is not an ntfy endpoint (verified 404); / serves the web app (200)
+          for i in $(seq 1 20); do curl -sf http://localhost:8000/ >/dev/null && break; sleep 0.5; done
+          curl -sf http://localhost:8000/ -o /dev/null
       - name: Test ntfy-daemon
         run: cargo test -p ntfy-daemon
 
@@ -35,7 +37,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install flatpak
-        run: sudo apt-get update && sudo apt-get install -y flatpak
+        # flatpak-builder is a separate package on Ubuntu (verified: "flatpak-builder: not found" with flatpak only)
+        run: sudo apt-get update && sudo apt-get install -y flatpak flatpak-builder
       - name: Add flathub remote
         # system-scope remote-add is polkit-denied for the runner user
         # (verified: "ConfigureRemote not allowed for user"); builder
