@@ -1,153 +1,79 @@
-# Ntfyr
+# Ntfyr — fuzzyupdates fork
 
-**Languages:** [English](README.md) · [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Português](README.pt.md)
+> This is a public fork of [tobagin/Ntfyr](https://github.com/tobagin/Ntfyr), a native
+> [ntfy](https://ntfy.sh) desktop client written in Rust with GTK4 and libadwaita.
+>
+> The original, fully supported app with regular releases lives upstream — including a
+> [Flathub build](https://flathub.org/en/apps/io.github.tobagin.Ntfyr). Use upstream
+> unless you specifically want the patches listed below.
 
-A native ntfy.sh client for the GNOME Desktop.
+**Why this fork exists:** we run ntfy as the notification backbone of a home lab and need
+the desktop client to be rock-solid as an *always-on background listener* on **KDE Plasma
+(Kubuntu)**. The changes we make here are small, isolated reliability fixes that upstream
+can merge — this fork is intended to be short-lived per patch, not a divergent product.
 
-<div align="center">
+## What's different here
 
-![Ntfyr Application](data/screenshots/main-window.png)
+Patches live on topic branches until they are merged upstream or into `main`:
 
-<a href="https://flathub.org/en/apps/io.github.tobagin.Ntfyr"><img src="https://flathub.org/api/badge" height="110" alt="Get it on Flathub"></a>
-<a href="https://ko-fi.com/tobagin"><img src="data/kofi_button.png" height="82" alt="Support me on Ko-Fi"></a>
+| Branch | Change | Status |
+|---|---|---|
+| `main` | Upstream `v0.9.1` (`676d170`) + this README | — |
+| `patch-ci` | GitHub Actions: `cargo test -p ntfy-daemon` (with an ephemeral self-hosted ntfy server) + full Flatpak build with meson tests on every push | active |
+| `patch-stream-idle` | Reconnect when an established stream goes silent: a half-open connection (dropped NAT state, dead upstream behind a buffering proxy) used to hang the listener forever with no message, no keepalive, and no EOF; now a configurable inactivity timeout (default 100 s ≈ two missed keepalives) forces the existing reconnect/backoff path. Ships with a regression test using a raw-TCP mock server | in CI |
+| planned | Notification click-through / action activation wiring (portal `ActionInvoked`) | spec'd |
 
-</div>
+All fork patches aim to stay upstreamable; see [Upstream](#upstream).
 
-## 🎉 Version 0.9.1
+## Features (upstream)
 
-**Ntfyr 0.9.1** fixes hanging connections to reverse-proxied self-hosted ntfy servers, enables HTTP/2 multiplexing and system proxy support, and hardens listener reconnects and diagnostics.
+- Native Rust + GTK4/libadwaita client for ntfy.sh and self-hosted servers
+- End-to-end encryption, PIN app locking, attachments, markdown rendering
+- Background service via XDG portals; system tray with unread status
+- Multiple servers, unified inbox, action buttons, `ntfy://` deep links
+- No telemetry; history and configuration stay local
 
-### ✨ Key Features
+Full history in [CHANGELOG.md](CHANGELOG.md).
 
-- **🚀 Native and Fast**: Built with Rust and GTK4 for a smooth, native experience.
-- **📨 Push Notifications**: Instant notifications from ntfy.sh or self-hosted servers.
-- **🔐 End-to-End Encryption**: Send and receive encrypted messages securely.
-- **🛡️ App Locking**: Protect your messages with a PIN code.
-- **🔄 Background Service**: Runs reliably in the background via system portals.
-- **📂 Attachments**: View images and download files directly within the app.
-- **🧩 Multiple Servers**: Group subscriptions by server for better organizational.
-- **🛡️ Privacy Focused**: Full support for self-hosted instances.
+## Installing this fork
 
-### 🆕 What's New in 0.9.1
-
-- **Private server connection fix**: Enabled HTTP/2 ALPN negotiation and system proxy support, removed invalid `Content-Type` / `Transfer-Encoding` headers from `GET` stream requests, and added 30-second timeouts for response headers and initial stream events.
-- **More reliable reconnects**: Reconnect cleanly on proxy idle EOF, stop cancelling in-flight connections when reading listener state, and restart listeners immediately after adding or removing account credentials.
-- **URL handling & diagnostics**: Normalized trailing slashes for subpath servers and credential lookups, and enabled `RUST_LOG` filtering.
-
-### Also in 0.9.0
-
-- **`ntfy://` deep-link support**: Open standard `ntfy://host/topic` links directly in Ntfyr (including `display=` names, custom ports, and `secure=false` warnings) with confirmation and App Lock protection.
-- **Safer unsubscribe**: Separated **Unsubscribe** from **Clear all notifications** in the subscription menu and added a confirmation dialog.
-- **Dependency updates**: Updated Rust dependencies, including `ashpd 0.14`, `oo7 0.7`, `rusqlite 0.43`, and `zbus 6`.
-
-### Also in 0.8.0
-
-- **Access token authentication**: Sign in to a server with an ntfy access token instead of a username and password.
-- **GNOME 51 runtime**: Flatpak builds now target the GNOME 51 platform.
-
-### Also in 0.7.1
-
-- **Markdown rendering**: Notifications published as Markdown are now rendered (bold, italics, links, code).
-
-### Also in 0.7.0
-
-- **Delete single notifications**: Remove individual notifications with a trash button on each message row, in both the per-topic view and the unified inbox.
-- **Filter by priority and tags**: Filter rules can now match on an exact priority and required tags in addition to an optional regex.
-- **Notification updates**: Updated notifications replace the original instead of showing duplicates (marked **Edited**); cleared and deleted notifications are removed.
-- **More translations**: Added German, Spanish, French, Portuguese, and Russian README pages.
-
-For detailed release notes and version history, see [CHANGELOG.md](CHANGELOG.md).
-
-## Features
-
-### Core Features
-- **Native Desktop Integration**: Uses GTK4 and Libadwaita for a perfect GNOME fit.
-- **Unified Server Management**: Manage subscriptions from `ntfy.sh` and custom servers in one list.
-- **Persistent Connection**: Daemonized backend ensures you never miss a notification.
-
-### User Experience
-- **Action Buttons**: Interact with notifications (Open Link, HTTP actions).
-- **Shortcuts**: Keyboard shortcuts for quick navigation (`Ctrl+,`, `F1`, `Ctrl+N`).
-- **System Tray**: Quick access and unread status indication.
-- **Dark Mode**: Fully supports system-wide dark theme preference.
-
-### Privacy & Customization
-- **Self-Hosted Support**: Connect to your own ntfy server instances.
-- **Local History**: Notifications are cached locally for offline viewing.
-- **No Telemetry**: Your data stays on your machine.
-
-## Building from Source
+There are no published binaries yet. Build the development Flatpak locally (needs
+`flatpak`, `flatpak-builder`, and the Flathub remote):
 
 ```bash
-# Clone the repository
-git clone https://github.com/tobagin/Ntfyr.git
+git clone https://github.com/fuzzyupdates/Ntfyr.git
 cd Ntfyr
-
-# Build and install development version
-./build.sh --dev
+./build.sh --dev          # installs io.github.tobagin.Ntfyr.Devel
 ```
 
-## Usage
+The CI workflow on this repository also uploads a built `.flatpak` bundle for every push
+to a `patch-*` branch (Actions tab → the run → `ntfyr-development.flatpak`).
 
-### Basic Usage
+**Target environment:** Kubuntu / KDE Plasma. KDE provides the StatusNotifier D-Bus
+interface the tray uses natively; GNOME users should default to upstream.
 
-Launch Ntfyr from your applications menu or run:
-```bash
-flatpak run io.github.tobagin.Ntfyr
-```
+## Development
 
-1.  Click the **+** button to add a subscription.
-2.  Enter the topic component (e.g., `mytopic`).
-3.  (Optional) Select or add a custom server.
+- `cargo test -p ntfy-daemon` — the GTK-free daemon crate; most logic tests run on any
+  Linux box. `ntfy::tests::test_subscribe_and_publish` expects a local ntfy server on
+  `http://localhost:8000` (CI starts an ephemeral one automatically).
+- The full GUI crate needs GTK ≥ 4.16 and libadwaita ≥ 1.8; easiest is the Flatpak SDK
+  path (`./build.sh --dev`).
+- Fork-specific CI lives in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
-### Sending Notifications
+## Upstream
 
-You can test Ntfyr using `curl`:
-
-```bash
-curl -d "Hello from CLI" ntfy.sh/mytopic
-```
-
-### Keyboard Shortcuts
-
-- `Ctrl+,` - Open Preferences
-- `Ctrl+Q` - Quit Application
-- `F1` - Show Shortcuts Help
-- `Ctrl+N` - Subscribe to new topic
-- `Ctrl+F` - Search notifications
-
-## Privacy & Security
-
-Ntfyr is designated to respect your privacy:
-
-- **Sandboxed**: Distributed as a Flatpak with strict permissions.
-- **Local Data**: All history and configuration is stored locally.
-- **Open Source**: Code is fully available for audit.
-
-## Contributing
-
-Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
-
-- Reporting Bugs: [GitHub Issues](https://github.com/tobagin/Ntfyr/issues)
-- Discussions: [GitHub Discussions](https://github.com/tobagin/Ntfyr/discussions)
+Fork policy: fix locally, verify in CI, then offer the patch back to
+[@tobagin](https://github.com/tobagin) — upstream is responsive and merges external PRs.
+Bugs in unpatched areas belong upstream, not here.
 
 ## License
 
-Ntfyr is licensed under the [GPL-3.0-or-later](LICENSE).
+GPL-3.0-or-later, same as upstream; see [LICENSE](LICENSE). Upstream author:
+[tobagin](https://github.com/tobagin/Ntfyr).
 
 ## Acknowledgments
 
-- **ntfy.sh**: For the amazing notification platform.
-- **GNOME**: For the GTK toolkit.
-- **Rust**: For the language.
-
-## Screenshots
-
-| Main Window | Topics View | Preferences |
-|-------------|-------------|-------------|
-| ![Main Window](data/screenshots/main-window.png) | ![Topics](data/screenshots/topics.png) | ![Preferences](data/screenshots/preferences.png) |
-
----
-
-**Ntfyr** - A native ntfy.sh client for the GNOME Desktop.
-
+- **binwiederhier** for [ntfy](https://ntfy.sh)
+- **tobagin** for Ntfyr
+- **GNOME** for GTK4/libadwaita and **KDE** for the portal/tray plumbing this fork leans on
