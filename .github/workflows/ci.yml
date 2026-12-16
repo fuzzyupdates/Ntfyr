@@ -11,31 +11,40 @@ env:
 
 jobs:
   daemon:
-    name: GTK-free crate (fmt, tests)
+    name: GTK-free crate (tests)
     runs-on: ubuntu-latest
+    services:
+      # test_subscribe_and_publish publishes to http://localhost:8000
+      ntfy:
+        image: binwiederhier/ntfy
+        ports:
+          - 8000:80
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Start local ntfy server (test_subscribe_and_publish expects http://localhost:8000)
+      - name: Wait for ntfy test server
         run: |
-          curl -sSfL -o ntfy.tar.gz https://github.com/binwiederhier/ntfy/releases/download/v2.38.4/ntfy_2.38.4_linux_amd64.tar.gz
-          tar -xzf ntfy.tar.gz ntfy
-          ./ntfy serve --http-port 8000 >ntfy.log 2>&1 &
-          for i in $(seq 1 20); do curl -sf http://localhost:8000/v1/versions >/dev/null && break; sleep 0.5; done
-          curl -sf http://localhost:8000/v1/versions
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/v1/health >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          echo "ntfy test server not reachable" >&2
+          exit 1
       - name: Test ntfy-daemon
         run: cargo test -p ntfy-daemon
 
   flatpak:
     name: Full build + meson tests (GNOME 51 SDK)
     runs-on: ubuntu-latest
+    container:
+      # v6 idiom: the SDK container ships flatpak, flatpak-builder and the
+      # flathub remote; the old flathub setup action no longer exists in v6,
+      # and stock ubuntu runners have neither flatpak nor flatpak-builder.
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
     steps:
       - uses: actions/checkout@v4
-      - name: Install flatpak
-        run: sudo apt-get update && sudo apt-get install -y flatpak
-      - name: Add flathub remote
-        run: flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
       - uses: flatpak/flatpak-github-actions/flatpak-builder@v6
         with:
           bundle: ntfyr-development.flatpak
